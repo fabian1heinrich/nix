@@ -96,6 +96,10 @@ in
     [switch]
     cd = true
 
+    [post-switch]
+    # Keep VS Code's opened folder aligned with switches from its terminal.
+    vscode = 'if [ "$TERM_PROGRAM" = vscode ]; then code --reuse-window {{ worktree_path }}; fi'
+
     # Copy .worktreeinclude files into new worktrees of the owner's
     # repositories. User hooks need no approval.
     [projects."github.com/fabian1heinrich/*".pre-start]
