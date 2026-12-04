@@ -21,7 +21,7 @@
     [aliases]
     # Worktrunk treats bare "cat" as unset and falls back to less.
     commit-preview = "GIT_PAGER='cat -' wt step commit --dry-run {{ args }}"
-    m = "git diff --cached --exit-code --stat -- && wt merge --commit --stage=none -- {{ args }}"
+    m = "git diff --cached --exit-code --stat -- && wt merge --stage=none {{ args }}"
 
     [commit]
     stage = "all"
@@ -33,11 +33,8 @@
     ff = false
     squash = true
     commit = true
-    rebase = false
+    rebase = true
     remove = false
-
-    [remove]
-    delete-branch = false
 
     [list]
     full = true

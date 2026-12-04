@@ -1,6 +1,10 @@
 [forge]
 platform = "github"
 
+[pre-start]
+# Approve the .envrc checked out from the default branch.
+direnv = "direnv allow"
+
 [[pre-commit]]
 format = "nix fmt -- --fail-on-change"
 
