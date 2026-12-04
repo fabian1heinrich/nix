@@ -72,7 +72,15 @@
 
       nixpkgsConfig = {
         allowUnfreePredicate =
-          pkg: lib.getName pkg == "vscode" || lib.hasPrefix "vscode-extension-" (lib.getName pkg);
+          pkg:
+          lib.elem (lib.getName pkg) [
+            "claude-code"
+            "vscode-extension-github-codespaces"
+            "vscode-extension-ms-vscode-remote-explorer"
+            "vscode-extension-ms-vscode-remote-remote-containers"
+            "vscode-extension-ms-vscode-remote-remote-ssh"
+            "vscode-extension-ms-vscode-remote-remote-ssh-edit"
+          ];
       };
 
       nixpkgsOverlays = [

@@ -75,6 +75,9 @@ let
           }:$PATH; exec ${lib.getExe pkgs.bash} '
       '';
 
+  # Lets agents in Herdr panes inspect and drive other panes and agents.
+  herdrSkill = "${config.programs.herdr.package}/share/skills/herdr/herdr";
+
   hookPath = lib.makeBinPath [
     pkgs.python3
     pkgs.coreutils
@@ -85,6 +88,29 @@ let
     type = "command";
     command = ''PATH=${hookPath}:"$PATH" ${pkgs.runtimeShell} ${config.programs.herdr.package}/share/herdr/integrations/${agent}/herdr-agent-state.sh session'';
     timeout = 10;
+  };
+
+  # Show model, effort, context, and session line changes ahead of usagebar's
+  # rate-limit windows, which still receives the full input so it can cache
+  # limits and notify.
+  claudeStatusLine = pkgs.writeShellApplication {
+    name = "claude-statusline";
+    runtimeInputs = [
+      pkgs.jq
+      usagebar
+    ];
+    text = ''
+      input=$(cat)
+      session=$(jq -r '[
+        (.model.display_name + (if .effort.level then " (\(.effort.level))" else "" end)),
+        "ctx \(.context_window.used_percentage // 0 | floor)%",
+        (.cost.total_lines_added // 0) as $added
+          | (.cost.total_lines_removed // 0) as $removed
+          | if $added + $removed > 0 then "+\($added) -\($removed)" else empty end
+      ] | join(" · ")' <<<"$input")
+      limits=$(usagebar statusline <<<"$input")
+      echo "$session''${limits:+ · $limits}"
+    '';
   };
 in
 {
@@ -144,7 +170,7 @@ in
         previous_agent = "prefix+alt+k";
         focus_agent = "prefix+alt+1..9";
         last_pane = "prefix+backtick";
-        # Use Worktrunk's picker for both creating and opening checkouts.
+        # Use Worktrunk's pickers for creating, opening, and removing checkouts.
         new_worktree = "";
         open_worktree = "";
         command = [
@@ -154,14 +180,43 @@ in
             command = "worktrunk.open";
             description = "Worktrunk: switch or create worktree";
           }
+          # Use the `wt m` alias, which keeps the worktree, instead of the plugin's
+          # merge, which always removes it. Wait so the merge output stays readable.
           {
-            key = "prefix+a";
+            key = "prefix+shift+m";
+            type = "popup";
+            command = "${lib.getExe pkgs.worktrunk} m; printf '\\nPress Enter to close'; read -r _done";
+            description = "Worktrunk: merge current worktree";
+            width = "90%";
+            height = "90%";
+          }
+          {
+            key = "prefix+alt+d";
+            type = "plugin_action";
+            command = "worktrunk.remove";
+            description = "Worktrunk: remove worktree";
+          }
+          # Agents share one layout: alt+<letter> starts, alt+shift+<letter> resumes.
+          {
+            key = "prefix+alt+c";
+            type = "pane";
+            command = lib.getExe config.programs.claude-code.package;
+            description = "Start Claude";
+          }
+          {
+            key = "prefix+alt+shift+c";
+            type = "pane";
+            command = "${lib.getExe config.programs.claude-code.package} --resume";
+            description = "Resume Claude";
+          }
+          {
+            key = "prefix+alt+x";
             type = "pane";
             command = lib.getExe config.programs.codex.package;
             description = "Start Codex";
           }
           {
-            key = "prefix+shift+a";
+            key = "prefix+alt+shift+x";
             type = "pane";
             command = "${lib.getExe config.programs.codex.package} resume --all";
             description = "Resume Codex";
@@ -245,16 +300,14 @@ in
     mutableSettings = true;
     settings.features.hooks = true;
     hooks.SessionStart = [ { hooks = [ (sessionHook "codex") ]; } ];
+    skills.herdr = herdrSkill;
   };
 
   programs.claude-code = {
-    enable = true;
-    # Manage the integration without changing how Claude itself is installed.
-    package = null;
     mutableSettings = true;
     settings.statusLine = {
       type = "command";
-      command = "${lib.getExe usagebar} statusline";
+      command = lib.getExe claudeStatusLine;
     };
     settings.hooks.SessionStart = [
       {
@@ -262,5 +315,6 @@ in
         hooks = [ (sessionHook "claude") ];
       }
     ];
+    skills.herdr = herdrSkill;
   };
 }
