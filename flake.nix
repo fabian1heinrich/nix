@@ -68,7 +68,12 @@
         };
       };
 
-      systems = lib.unique (lib.mapAttrsToList (_: host: host.system) hostSpecs);
+      # Supported platforms for packages, checks and shells. Explicit so exported
+      # package sets do not depend on which hosts currently exist.
+      systems = [
+        "aarch64-darwin"
+        "x86_64-linux"
+      ];
 
       nixpkgsConfig = {
         allowUnfreePredicate =
@@ -296,6 +301,10 @@
           core = ./home-manager/home.nix;
           gnome-settings = ./home-manager/desktops/gnome.nix;
         };
+
+      # The package set the profiles expect: overlays plus the unfree allowlist.
+      # Consumers use it directly instead of copying either.
+      legacyPackages = pkgsBySystem;
 
       inherit
         apps

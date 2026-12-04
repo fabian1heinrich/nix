@@ -181,6 +181,10 @@ Exports make modules available; only imported modules apply their settings.
 Program filenames determine export names, so keep them stable and put helpers
 inside program directories. Non-Nix assets are ignored by discovery.
 
+Modules expect this flake's package set. `legacyPackages.<system>` is nixpkgs
+with `overlays.default` and the unfree allowlist applied; consumers can pass it
+as `pkgs` (or `nixpkgs.pkgs`) instead of copying either.
+
 `core` supplies shared home settings and uses the caller's `userConfig`.
 `gnome-settings` supplies desktop preferences without the complete GNOME profile.
 The existing `gnome` and `workstation` exports remain complete profiles.
