@@ -7,7 +7,9 @@ in
   programs.vscode = {
     enable = true;
     mutableExtensionsDir = true;
-    package = if pkgs.stdenv.hostPlatform.isDarwin then null else pkgs.vscode;
+    # VS Code itself comes from the OS package manager (Homebrew on macOS, the
+    # Microsoft apt repository on Linux); Nix manages extensions and settings.
+    package = null;
     profiles.default = {
       extensions =
         # Prefer extensions packaged alongside VS Code in nixpkgs.
@@ -16,7 +18,6 @@ in
           adpyke.codesnap
           alefragnani.bookmarks
           alefragnani.project-manager
-          anthropic.claude-code
           bierner.docs-view
           christian-kohler.path-intellisense
           davidanson.vscode-markdownlint
