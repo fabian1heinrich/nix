@@ -23,7 +23,8 @@
     commit-preview = "GIT_PAGER='cat -' wt step commit --dry-run {{ args }}"
 
     [commit]
-    stage = "all"
+    # Commit only staged changes; pass --stage=all to include everything.
+    stage = "none"
 
     [commit.generation]
     command = "${lib.getExe config.programs.codex.package} exec --ephemeral --sandbox=read-only -m gpt-5.6-luna -c model_reasoning_effort=low -"
