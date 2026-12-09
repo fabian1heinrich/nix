@@ -9,6 +9,7 @@
     ../programs/git.nix
     ../programs/herdr.nix
     ../programs/just.nix
+    ../programs/lazygit.nix
     ../programs/mise.nix
     ../programs/nh.nix
     ../programs/vscode
@@ -17,7 +18,6 @@
 
   home.packages = with pkgs; [
     httpie # HTTP client
-    lazygit # Git TUI
     nixd # Nix language server
     nixfmt # Nix formatter
     opentofu # Infrastructure as Code tool

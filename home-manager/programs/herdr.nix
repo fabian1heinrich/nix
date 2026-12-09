@@ -133,8 +133,7 @@ in
       {
         open_mode = "workspace";
         picker_placement = "popup";
-        # Merge only committed work, and keep the output readable after success.
-        merge_flags = "--stage=none";
+        # Keep the merge output readable after success.
         hold_on_merge = true;
       };
 
@@ -232,7 +231,7 @@ in
           {
             key = "prefix+alt+g";
             type = "popup";
-            command = lib.getExe pkgs.lazygit;
+            command = lib.getExe config.programs.lazygit.package;
             description = "Open lazygit";
             width = "90%";
             height = "90%";
