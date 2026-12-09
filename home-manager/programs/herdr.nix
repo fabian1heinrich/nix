@@ -133,6 +133,9 @@ in
       {
         open_mode = "workspace";
         picker_placement = "popup";
+        # Merge only committed work, and keep the output readable after success.
+        merge_flags = "--stage=none";
+        hold_on_merge = true;
       };
 
   xdg.configFile."herdr/plugins/config/usagebar/config.toml".source =
@@ -180,15 +183,12 @@ in
             command = "worktrunk.open";
             description = "Worktrunk: switch or create worktree";
           }
-          # Use the `wt m` alias, which keeps the worktree, instead of the plugin's
-          # merge, which always removes it. Wait so the merge output stays readable.
+          # Merges, removes the worktree and branch, and closes its space.
           {
             key = "prefix+shift+m";
-            type = "popup";
-            command = "${lib.getExe pkgs.worktrunk} m; printf '\\nPress Enter to close'; read -r _done";
-            description = "Worktrunk: merge current worktree";
-            width = "90%";
-            height = "90%";
+            type = "plugin_action";
+            command = "worktrunk.merge";
+            description = "Worktrunk: merge and remove worktree";
           }
           {
             key = "prefix+alt+d";
