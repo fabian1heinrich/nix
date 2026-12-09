@@ -69,6 +69,7 @@ let
     in
     pkgs.runCommand "just" { nativeBuildInputs = [ pkgs.just ]; } ''
       just --justfile ${justfile} --working-directory . --fmt --check
+      just --justfile ${./hosts/legendre/podman.just} --working-directory . --fmt --check
       touch "$out"
     '';
 

@@ -198,16 +198,20 @@ up its shell integration. Broot uses Home Manager's native shell integration.
 
 The `.envrc` also configures project-local Docker/Podman connections.
 
-On macOS, Homebrew supplies Podman. Create or start a VM with:
+On Legendre, Homebrew supplies Podman and Home Manager installs the global
+Podman justfile. From any directory, run:
 
 ```bash
-just podman-create         # Rootless (default)
-just podman-create rootful # Rootful; stops the other VM
+just -g podman-create         # Create or start the rootless VM (default)
+just -g podman-create rootful # Create or start the rootful VM and stop the other VM
 ```
+
+Type `just -g podman-` and press Tab in zsh to see the available recipes.
+Inside this repository, the same recipes also work without `-g`.
 
 Direnv follows the running VM. Keep Docker's global context at `default` with
 `env -u DOCKER_CONTEXT docker context use default`.
-`just podman-delete` deletes **all** Podman VMs, their containers, images,
+`just -g podman-delete` deletes **all** Podman VMs, their containers, images,
 volumes, and matching Docker contexts.
 
 Ubuntu uses native Podman with a rootless user socket; `.envrc` sets
