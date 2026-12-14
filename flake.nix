@@ -22,7 +22,6 @@
     };
     system-manager.url = "github:numtide/system-manager";
     system-manager.inputs.nixpkgs.follows = "nixpkgs";
-    sofka.url = "github:nklmilojevic/sofka/v0.34.0";
   };
 
   outputs =
@@ -35,7 +34,6 @@
       homebrew-core,
       homebrew-cask,
       system-manager,
-      sofka,
       ...
     }:
     let
@@ -90,10 +88,6 @@
 
       nixpkgsOverlays = [
         nix-vscode-extensions.overlays.default
-        # Use the upstream package unchanged so Sofka's binary cache matches.
-        (final: _: {
-          sofka = sofka.packages.${final.stdenv.hostPlatform.system}.sofka;
-        })
       ];
 
       overlays.default = lib.composeManyExtensions nixpkgsOverlays;
