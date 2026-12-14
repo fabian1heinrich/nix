@@ -10,15 +10,14 @@ Xcode Command Line Tools. The configured hosts are Apple Silicon
 macOS (`fabian`) and x86_64 Ubuntu (`ubuntu-dev`); adjust `hostSpecs` in
 `flake.nix` and the host modules before applying this to another machine.
 
-From the repository root, enter the development shell, then apply the
-configuration for your operating system below. This works before direnv or
-`just` is installed:
+From the repository root, load the settings from `nix.conf` and open a shell
+with `just`, then apply the configuration for your operating system below.
+This works before direnv or `just` is installed:
 
 ```bash
-nix --extra-experimental-features 'nix-command flakes' develop
+export NIX_CONFIG="$(cat nix.conf)"
+nix shell .#just
 ```
-
-The shell provides `just` and loads the settings from `nix.conf` automatically.
 
 ### macOS
 
@@ -89,11 +88,10 @@ respectively, using the same 24-hour cutoff as macOS.
 
 The applied configuration installs direnv and its shell integration. Open a
 new terminal, enter the repository, review `.envrc`, and run `direnv allow`.
-It loads `nix.conf` before entering the development shell and reloads when
-the settings change.
+It loads `nix.conf` and reloads when the settings change.
 
-You can also enter the development shell manually with `nix develop`.
-The shell provides `just` and the development tools. Run `just` to list tasks.
+The applied configuration also installs `just` and the development tools. Run
+`just` to list tasks.
 
 Linux installer builds use the project-owned foreground VM in `byo-nixos`.
 Run `just builder` from that repository when building on Apple Silicon.
@@ -158,15 +156,15 @@ also work on Linux.
 ```bash
 just nix-fmt        # Format Nix files
 just nix-eval       # Evaluate every host on every platform without building
-just nix-check      # Build all checks native to the current platform
+just nix-check      # Evaluate every host and run the lint checks
 just nix-shellcheck # Check .envrc
 just nix-actionlint # Check GitHub Actions workflows
 just check-justfile # Check Justfile formatting
 ```
 
 CI uses one Linux job to evaluate every host configuration, check formatting,
-and lint shell scripts, workflows, the Justfile, and the generated Linux zshrc.
-Full host builds run locally with `just nix-check` or when applying a configuration.
+and lint shell scripts, workflows, the Justfile, and every host's zshrc.
+Host closures are only built when applying a configuration.
 
 Stage new files with `git add` before running Nix so the flake can see them.
 Update dependencies only when intended with `just nix-update`.
@@ -220,7 +218,7 @@ Ubuntu uses native Podman with a rootless user socket; `.envrc` sets
 
 ## Layout
 
-- `flake.nix`: host inventory, outputs, and development shells
+- `flake.nix`: host inventory and outputs
 - `checks.nix`: flake checks
 - `hosts/<name>/`: host-specific user and system modules
 - `home-manager/profiles/`: complete user environments

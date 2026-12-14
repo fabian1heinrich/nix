@@ -81,44 +81,34 @@ let
       pkgs = pkgsFor system;
     in
     pkgs.runCommand "zsh-syntax" { nativeBuildInputs = [ pkgs.zsh ]; } ''
-      ${lib.concatMapStringsSep "\n" (rc: "zsh -n ${rc}") zshrcs}
+      ${lib.concatStrings (
+        lib.mapAttrsToList (host: text: "zsh -n ${pkgs.writeText "${host}-zshrc" text}\n") zshrcs
+      )}
       touch "$out"
     '';
 in
 {
   # All checks exposed for one system.
   #
-  # checkTargets :: { <name> = { system; drv; }; }  host configurations
-  # zshrcTargets :: [ { system; path; } ]           generated zshrc files
+  # checkTargets :: { <name> = drv; }     host configurations
+  # zshrcs       :: { <host> = text; }    generated zshrc contents
   #
-  # Native hosts are built, since a foreign-platform derivation cannot be
-  # realised here. Foreign hosts get the lightweight eval check instead, so a
-  # plain `nix flake check` on one platform still evaluates every host; adding
-  # it for a native host would only duplicate that host's build check. The
-  # generated zshrc is likewise built by its own host's pkgs.
+  # Every host, native or foreign, gets only the eval check, so checks stay
+  # fast after a nixpkgs bump. Switching a host builds its closure anyway.
+  # Every host's zshrc is parsed on every platform, since only its text is used.
   forSystem =
     {
       checkSystem,
       checkTargets,
-      zshrcTargets,
+      zshrcs,
     }:
-    let
-      nativeTargets = lib.filterAttrs (_: target: target.system == checkSystem) checkTargets;
-      foreignTargets = lib.filterAttrs (_: target: target.system != checkSystem) checkTargets;
-      nativeZshrcs = map (target: target.path) (
-        lib.filter (target: target.system == checkSystem) zshrcTargets
-      );
-    in
     (lib.mapAttrs' (
-      name: target: lib.nameValuePair "${name}-eval" (mkEvalCheck checkSystem "${name}-eval" target.drv)
-    ) foreignTargets)
-    // (lib.mapAttrs' (name: target: lib.nameValuePair "${name}-build" target.drv) nativeTargets)
+      name: drv: lib.nameValuePair "${name}-eval" (mkEvalCheck checkSystem "${name}-eval" drv)
+    ) checkTargets)
     // {
       shellcheck = mkShellcheck checkSystem;
       actionlint = mkActionlint checkSystem;
       just = mkJustCheck checkSystem;
-    }
-    // lib.optionalAttrs (nativeZshrcs != [ ]) {
-      zsh-syntax = mkZshCheck checkSystem nativeZshrcs;
+      zsh-syntax = mkZshCheck checkSystem zshrcs;
     };
 }

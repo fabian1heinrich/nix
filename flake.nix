@@ -68,7 +68,7 @@
         };
       };
 
-      # Supported platforms for packages, checks and shells. Explicit so exported
+      # Supported platforms for packages, checks and apps. Explicit so exported
       # package sets do not depend on which hosts currently exist.
       systems = [
         "aarch64-darwin"
@@ -199,30 +199,6 @@
 
       formatter = lib.genAttrs systems (system: (pkgsFor system).nixfmt-tree);
 
-      mkDevShells =
-        system:
-        let
-          pkgs = pkgsFor system;
-        in
-        {
-          default = pkgs.mkShellNoCC {
-            name = "nix-config";
-            NIX_CONFIG = builtins.readFile ./nix.conf;
-            packages =
-              (with pkgs; [
-                just
-                nixd
-                nixfmt
-                nixfmt-tree
-                worktrunk
-              ])
-              ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-                pkgs.git
-                system-manager.packages.${system}.default
-              ];
-          };
-        };
-
       darwinConfigurations = lib.mapAttrs mkDarwinConfiguration darwinHostSpecs;
 
       homeConfigurations = lib.mapAttrs (
@@ -232,15 +208,11 @@
       systemConfigs = lib.mapAttrs mkSystemConfiguration systemHostSpecs;
 
       # Each configuration kind differs only in its check-name suffix and where
-      # its buildable derivation lives.
+      # its top-level derivation lives.
       mkCheckTargets =
         suffix: toplevelOf: configurations:
         lib.mapAttrs' (
-          hostName: configuration:
-          lib.nameValuePair "${hostName}-${suffix}" {
-            system = hostSpecs.${hostName}.system;
-            drv = toplevelOf configuration;
-          }
+          hostName: configuration: lib.nameValuePair "${hostName}-${suffix}" (toplevelOf configuration)
         ) configurations;
 
       checkTargets =
@@ -257,13 +229,16 @@
         else
           homeConfigurations.${hostName}.config;
 
-      zshrcTargets = lib.mapAttrsToList (hostName: host: {
-        inherit (host) system;
-        path = (hmConfigFor hostName).home.file.".config/zsh/.zshrc".source;
-      }) hostSpecs;
+      # Each host's generated zshrc as text. Dropping the string context lets
+      # any platform write the file out and parse it without fetching the
+      # packages it references.
+      zshrcs = lib.mapAttrs (
+        hostName: _:
+        builtins.unsafeDiscardStringContext (hmConfigFor hostName).home.file.".config/zsh/.zshrc".text
+      ) hostSpecs;
 
       checks = lib.genAttrs systems (
-        checkSystem: checkLib.forSystem { inherit checkSystem checkTargets zshrcTargets; }
+        checkSystem: checkLib.forSystem { inherit checkSystem checkTargets zshrcs; }
       );
 
       apps = lib.genAttrs systems (
@@ -292,8 +267,6 @@
       );
     in
     {
-      devShells = lib.genAttrs systems mkDevShells;
-
       homeModules =
         profileModules
         // import ./home-manager/programs
