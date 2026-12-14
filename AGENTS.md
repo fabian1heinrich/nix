@@ -29,7 +29,7 @@ Keep changes small, explicit, and easy to review.
 
 ## Repo Layout
 
-- `flake.nix` defines systems, hosts, and development shells.
+- `flake.nix` defines systems and hosts.
 - `checks.nix` defines the flake checks.
 - `hosts/` contains host-specific macOS and Linux configuration.
 - `home-manager/` contains user profiles, reusable capability stacks, and
@@ -41,7 +41,7 @@ Keep changes small, explicit, and easy to review.
 - List available recipes: `just`
 - Format Nix files: `just nix-fmt`
 - Evaluate every host on every platform without building: `just nix-eval`
-- Build every check native to this platform: `just nix-check`
+- Evaluate every host and run the lint checks: `just nix-check`
 - Run shellcheck checks: `just nix-shellcheck`
 - Run actionlint checks: `just nix-actionlint`
 - Check Justfile formatting: `just check-justfile`
@@ -51,8 +51,11 @@ Keep changes small, explicit, and easy to review.
 Run the narrowest relevant checks for the change. For broad Nix or module
 changes, prefer `just nix-fmt` and `just nix-check`; run `just nix-shellcheck`
 when `.envrc` changes, `just nix-actionlint` when a workflow changes, and
-`just check-justfile` when the Justfile changes. New files must be `git add`ed
-before Nix can see them.
+`just check-justfile` when the Justfile changes. Checks do not build host
+closures; when a change adds or edits a repo-local derivation (for example
+`fetchurl`, `buildGoModule`, or `writeShellApplication`), also build the
+affected host with `nix build --no-link` on its top-level derivation. New files
+must be `git add`ed before Nix can see them.
 
 ## Conventions
 

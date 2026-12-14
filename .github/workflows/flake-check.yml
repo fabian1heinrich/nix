@@ -33,10 +33,5 @@ jobs:
       - name: Check formatting
         run: nix fmt -- --ci
 
-      - name: Lint scripts, workflows, and task files
-        run: |
-          nix build --no-link -L \
-            .#checks.x86_64-linux.shellcheck \
-            .#checks.x86_64-linux.actionlint \
-            .#checks.x86_64-linux.just \
-            .#checks.x86_64-linux.zsh-syntax
+      - name: Run the lint checks
+        run: nix flake check -L
