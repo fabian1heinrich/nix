@@ -4,8 +4,47 @@
   pkgs,
   ...
 }:
+let
+  worktreeRoot = "${config.home.homeDirectory}/worktrees";
+  direnv = lib.getExe config.programs.direnv.package;
+
+  worktreeContext = ''
+    ## Worktree Workflow
+
+    Keep each coding task in its own Worktrunk worktree, so the default-branch
+    checkout stays clean and parallel agents do not collide.
+
+    - Sessions normally start inside their task worktree. Stay in it, reuse it
+      for follow-up requests on the same task, and treat it as the only
+      worktree the session owns; do not edit sibling worktrees unless the user
+      explicitly asks.
+    - Keep changes out of the default-branch checkout unless the user explicitly
+      requests working there. If a session starts in the default-branch
+      checkout, create a task worktree with `wt switch --create <branch>`
+      before the first edit, choosing a descriptive branch name, without
+      waiting to be asked.
+    - `wt` cannot change the working directory across tool calls; after
+      creating a worktree from the default-branch checkout, set the working
+      directory explicitly to the new worktree path.
+    - Use `wt` rather than built-in agent worktree features, so worktrees land
+      in the configured location and run the repository's Worktrunk hooks.
+    - If `wt` is unavailable in the agent shell, use
+      `nix shell nixpkgs#worktrunk -c wt ...`.
+    - Finish with `wt merge` or a PR flow when the change is ready. Before
+      cleanup, make sure useful work is committed, merged, or otherwise
+      intentionally preserved.
+  '';
+in
 {
   home.packages = [ pkgs.worktrunk ];
+
+  # Global agent guidance, loaded into every Claude Code and Codex session.
+  programs.claude-code.context = worktreeContext;
+  programs.codex.context = worktreeContext;
+
+  # Auto-allow this repository's .envrc in its task worktrees, so creating one
+  # needs no approved `direnv allow` hook.
+  programs.direnv.config.whitelist.prefix = [ "${worktreeRoot}/fabian1heinrich/nix" ];
 
   programs.zsh.initContent = ''
     if command -v wt >/dev/null 2>&1; then eval "$(command wt config shell init zsh)"; fi
@@ -16,11 +55,15 @@
   '';
 
   xdg.configFile."worktrunk/config.toml".text = ''
-    worktree-path = "~/worktrees/{{ owner }}/{{ repo }}/{{ branch | sanitize }}"
+    worktree-path = "${worktreeRoot}/{{ owner }}/{{ repo }}/{{ branch | sanitize }}"
 
     [aliases]
     # Worktrunk treats bare "cat" as unset and falls back to less.
     commit-preview = "GIT_PAGER='cat -' wt step commit --dry-run {{ args }}"
+    # Start an agent in a new task worktree: `wt claude <branch>`. direnv exec
+    # loads the worktree's .envrc, which -x would otherwise skip.
+    claude = "wt switch --create {{ args }} -x ${direnv} -- exec . ${lib.getExe config.programs.claude-code.package}"
+    codex = "wt switch --create {{ args }} -x ${direnv} -- exec . ${lib.getExe config.programs.codex.package}"
 
     [commit]
     # Commit only staged changes; pass --stage=all to include everything.
