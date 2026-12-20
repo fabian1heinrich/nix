@@ -88,6 +88,7 @@
 
       nixpkgsOverlays = [
         nix-vscode-extensions.overlays.default
+        (import ./overlays/mise.nix)
       ];
 
       overlays.default = lib.composeManyExtensions nixpkgsOverlays;
