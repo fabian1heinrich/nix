@@ -114,7 +114,11 @@ let
   };
 in
 {
-  home.packages = [ usagebar ];
+  # The Herdr desktop app runs terminals through herdr-core, found on the login shell PATH.
+  home.packages = [
+    usagebar
+    pkgs.herdr-core
+  ];
   home.activation.herdrAgentUsage = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     run --quiet ${lib.getExe config.programs.herdr.package} plugin link ${usagebar}/share/herdr/plugins/usagebar
   '';
