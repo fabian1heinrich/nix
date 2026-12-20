@@ -43,6 +43,7 @@
       "betterdisplay"
       "bettershot"
       "chatgpt"
+      "claude"
       "ghostty"
       "gpg-suite"
       "herdr-app"

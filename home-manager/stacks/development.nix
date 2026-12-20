@@ -10,6 +10,7 @@
     ../programs/herdr.nix
     ../programs/just.nix
     ../programs/lazygit.nix
+    ../programs/mcp.nix
     ../programs/mise.nix
     ../programs/nh.nix
     ../programs/vscode
