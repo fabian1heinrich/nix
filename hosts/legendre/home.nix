@@ -2,6 +2,7 @@
 {
   imports = [
     ../../home-manager/profiles/workstation.nix
+    ../../home-manager/programs/mole.nix
     ../../home-manager/programs/snapzy.nix
   ];
 

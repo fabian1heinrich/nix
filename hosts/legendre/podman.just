@@ -45,21 +45,19 @@ podman-create mode="rootless":
     fi
     [[ "$running" == "$machine" ]] || {{ podman }} machine start "$machine"
 
-# Delete all macOS Podman VMs and their matching Docker contexts
+# Delete all macOS Podman VMs, their cached images and matching Docker contexts
 [macos]
 podman-delete:
     #!/usr/bin/env bash
     set -euo pipefail
     machines="$({{ podman }} machine list --format '{{ machine_name_format }}' | {{ machine_names }})"
-    if [[ -z "$machines" ]]; then
-      echo "No Podman machines exist."
-      exit 0
-    fi
-    while IFS= read -r machine; do
-      {{ podman }} machine rm --force "$machine"
-      echo "Removed Podman machine $machine"
-      if {{ docker }} context inspect "$machine" >/dev/null 2>&1; then
-        {{ docker }} context rm --force "$machine" >/dev/null
-        echo "Removed Docker context $machine"
+    # Unlike `machine rm`, reset also removes the cached machine images.
+    {{ podman }} machine reset --force
+    # Contexts named after `podman-create` machines can outlive their machine.
+    # Machine names cannot contain whitespace.
+    for context in $machines podman podman-rootful; do
+      if {{ docker }} context inspect "$context" >/dev/null 2>&1; then
+        {{ docker }} context rm --force "$context" >/dev/null
+        echo "Removed Docker context $context"
       fi
-    done <<< "$machines"
+    done
