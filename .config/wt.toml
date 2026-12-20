@@ -11,6 +11,10 @@ whitespace = "git --no-pager diff --check"
 format = "nix fmt -- --fail-on-change"
 flake-check = "just nix-check"
 
+[post-merge]
+# Publish the merged target; CI runs on every push to main.
+push = "git push {{ remote }} {{ target }}"
+
 [commit.generation]
 template-append = """
 - Follow the repo's existing conventional commit style when it fits: feat:, fix:, chore:, docs:, refactor:.
