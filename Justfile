@@ -99,7 +99,7 @@ clean-homebrew:
     /opt/homebrew/bin/brew cleanup --prune=all
 
 switch-legendre:
-    sudo env NIX_CONFIG="$(cat nix.conf)" nix run .#darwin-rebuild -- switch --flake .#legendre
+    sudo -H env NIX_CONFIG="$(cat nix.conf)" nix run .#darwin-rebuild -- switch --flake .#legendre
 
 switch-ubuntu-dev:
     nix run .#home-manager -- switch --flake .#ubuntu-dev
