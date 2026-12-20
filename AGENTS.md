@@ -3,29 +3,13 @@
 This repository contains the Nix, nix-darwin, and Home Manager configuration.
 Keep changes small, explicit, and easy to review.
 
-## Worktree Workflow
+The worktree workflow is global agent guidance, managed in
+`home-manager/programs/worktrunk.nix`.
 
-- Use one Worktrunk worktree per coding task. When starting from the
-  default-branch trunk checkout, create a task worktree automatically before
-  the first edit, choosing a descriptive branch name. The user does not need
-  to request worktree creation separately.
-- Reuse the task worktree for follow-up requests on the same task.
-- Keep agent changes out of the default-branch trunk checkout unless the user
-  explicitly requests working there.
-- Do not edit sibling worktrees unless the user explicitly asks.
-- Treat each Codex thread as owning only the task worktree it started in or
-  created for its task.
-- Prefer `wt switch --create <branch>` for new work and `wt merge` or a PR flow
-  when the change is ready.
-- If `wt` is unavailable in the agent shell, use
-  `nix shell nixpkgs#worktrunk -c wt ...`.
-- Do not rely on `wt` changing directories across agent tool calls; after
-  creating or switching worktrees, continue with the command working directory
-  set explicitly to the target worktree path.
+## Commits
+
 - Do not create commits unless the user explicitly asks; leave completed agent
   changes uncommitted by default.
-- Before cleanup, make sure useful work is committed, merged, or otherwise
-  intentionally preserved.
 
 ## Repo Layout
 
