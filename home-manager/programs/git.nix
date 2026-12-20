@@ -10,6 +10,11 @@
 
   programs.git = {
     enable = true;
+    ignores = [
+      "**/.claude/settings.local.json"
+      # direnv state, including project-local kubeconfigs.
+      ".direnv/"
+    ];
     settings = {
       user = {
         email = userConfig.email;
