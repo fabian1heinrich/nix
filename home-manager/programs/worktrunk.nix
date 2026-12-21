@@ -6,6 +6,8 @@
 }:
 let
   worktreeRoot = "${config.home.homeDirectory}/worktrees";
+  # worktree-path places each worktree under its repository owner.
+  ownWorktrees = "${worktreeRoot}/fabian1heinrich";
   direnv = lib.getExe config.programs.direnv.package;
 
   worktreeContext = ''
@@ -28,6 +30,11 @@ let
       directory explicitly to the new worktree path.
     - Use `wt` rather than built-in agent worktree features, so worktrees land
       in the configured location and run the repository's Worktrunk hooks.
+    - Worktree setup for the user's repositories needs no approval: direnv and
+      mise trust their worktrees, and a Worktrunk user hook copies
+      `.worktreeinclude` files. If `wt` asks for approval, the project declares
+      its own commands: do not pass `--yes` or add approvals; stop and show the
+      user the commands.
     - If `wt` is unavailable in the agent shell, use
       `nix shell nixpkgs#worktrunk -c wt ...`.
     - Finish with `wt merge` or a PR flow when the change is ready. Before
@@ -42,9 +49,10 @@ in
   programs.claude-code.context = worktreeContext;
   programs.codex.context = worktreeContext;
 
-  # Auto-allow this repository's .envrc in its task worktrees, so creating one
-  # needs no approved `direnv allow` hook.
-  programs.direnv.config.whitelist.prefix = [ "${worktreeRoot}/fabian1heinrich/nix" ];
+  # Trust the .envrc and mise configs in worktrees of the owner's repositories,
+  # including later changes to them; other owners' worktrees keep the prompts.
+  programs.direnv.config.whitelist.prefix = [ ownWorktrees ];
+  programs.mise.globalConfig.settings.trusted_config_paths = [ ownWorktrees ];
 
   programs.zsh.initContent = ''
     if command -v wt >/dev/null 2>&1; then eval "$(command wt config shell init zsh)"; fi
@@ -87,5 +95,10 @@ in
 
     [switch]
     cd = true
+
+    # Copy .worktreeinclude files into new worktrees of the owner's
+    # repositories. User hooks need no approval.
+    [projects."github.com/fabian1heinrich/*".pre-start]
+    env = "[ ! -e .worktreeinclude ] || wt step copy-ignored"
   '';
 }
