@@ -216,7 +216,10 @@ Importing these modules does not apply the source overlay; add it only when
 selected packages need it. Program modules own their helper packages and shell
 integrations: FZF supplies its previews/completions and fzf-tab, Helix selects
 the command-line editor, Git supplies its Oh My Zsh plugin, and Worktrunk sets
-up its shell integration. Broot uses Home Manager's native shell integration.
+up its shell integration. Worktrees of the owner's repositories need no
+approval prompts: direnv and mise trust their configs by path, and a Worktrunk
+user hook copies `.worktreeinclude` files into each new one. Broot uses Home
+Manager's native shell integration.
 
 ## Containers
 
