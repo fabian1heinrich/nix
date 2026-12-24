@@ -56,6 +56,7 @@
       "signal"
       "slack"
       "stats"
+      "tailscale-app"
       "thaw"
       "visual-studio-code"
       "yubico-authenticator"
