@@ -96,6 +96,15 @@ The applied configuration also installs `just` and the development tools. Run
 Linux installer builds use the project-owned foreground VM in `byo-nixos`.
 Run `just builder` from that repository when building on Apple Silicon.
 
+Manage marketplace plugins with `codex plugin add` and `codex plugin remove`.
+Home Manager configures local plugin settings in `home-manager/programs/codex.nix`
+and provides the Worktrunk marketplace.
+
+Workspace tools are disabled for the coding setup. To use the bundled
+document tools again, set `programs.codex.settings.features.workspace_dependencies`
+to `true`, apply Home Manager, and reopen the client. If the bundle is
+missing, use **Reinstall tools** under **Workspace tools**.
+
 ## Storage maintenance
 
 Nix has daily cleanup jobs, and on macOS Mole purges stale project build

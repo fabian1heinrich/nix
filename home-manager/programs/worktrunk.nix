@@ -44,6 +44,7 @@ let
 in
 {
   home.packages = [ pkgs.worktrunk ];
+  programs.codex.marketplaces.worktrunk = pkgs.worktrunk.src;
 
   # Global agent guidance, loaded into every Claude Code and Codex session.
   programs.claude-code.context = worktreeContext;

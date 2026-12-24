@@ -12,6 +12,13 @@
       cli_auth_credentials_store = "auto";
       # Read repositories that only ship Claude Code instructions.
       project_doc_fallback_filenames = [ "CLAUDE.md" ];
+      features.workspace_dependencies = false;
+      plugins = {
+        # Account defaults stay installed. Apply local enablement overrides.
+        _default.enabled = true;
+        "openai-templates@openai-curated-remote".enabled = false;
+        "work-pets@openai-curated-remote".enabled = false;
+      };
     };
   };
 }
