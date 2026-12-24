@@ -9,7 +9,6 @@
     ../programs/k9s.nix
     ../programs/kubectl.nix
     ../programs/kubecolor.nix
-    ../programs/kubeswitch.nix
   ];
 
   home.packages = with pkgs; [
@@ -21,7 +20,6 @@
     kubectl-view-secret # View K8s secrets
     kubectx # Switch contexts/namespaces
     kubernetes-helm # Helm package manager
-    kubie # K8s context manager
     kustomize # K8s configuration
     kyverno # K8s policy engine
     sofka # Kubernetes TUI
