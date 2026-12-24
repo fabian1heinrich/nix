@@ -54,9 +54,6 @@ let
   };
 in
 {
-  # The Herdr desktop app runs terminals through herdr-core, found on the login shell PATH.
-  home.packages = [ pkgs.herdr-core ];
-
   xdg.configFile."herdr/config.toml".onChange = lib.mkForce ''
     if ${herdr} status server --json | ${lib.getExe pkgs.jq} -e '.running' > /dev/null; then
       ${herdr} server reload-config > /dev/null || true
@@ -178,9 +175,17 @@ in
     };
   };
 
-  programs.codex = {
-    # Preserve settings written by Codex and its existing plugins.
+  # The desktop app is a client of herdr-core: the module enables the core and
+  # pins the app's `core` setting to it.
+  programs.herdr.desktop = {
+    enable = true;
+    # The app saves its own settings, such as zoom and layout choices.
     mutableSettings = true;
+  };
+  # Desktop-app terminals use the same shell as the TUI.
+  programs.herdr.core.settings.shell = [ (lib.getExe pkgs.zsh) ];
+
+  programs.codex = {
     settings.features.hooks = true;
     # Show the remaining context and rate-limit windows in the footer.
     settings.tui.status_line = [
@@ -194,7 +199,6 @@ in
   };
 
   programs.claude-code = {
-    mutableSettings = true;
     settings.statusLine = {
       type = "command";
       command = lib.getExe claudeStatusLine;
