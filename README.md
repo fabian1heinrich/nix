@@ -98,22 +98,31 @@ Run `just builder` from that repository when building on Apple Silicon.
 
 ## Storage maintenance
 
-Nix has daily cleanup jobs. Podman VM deletion and VS Code cache cleanup
-run only when invoked.
+Nix has daily cleanup jobs, and on macOS Mole purges stale project build
+artifacts weekly. Everything else runs only when invoked.
 
-`just clean` runs all four cleanups on macOS. Quit VS Code and its updater
-first. The final step permanently deletes every Podman VM and its data
-without prompting. On Linux, `just clean` runs `clean-nix`.
+`just clean` is the routine cleanup and is safe to run at any time. On macOS it
+runs `clean-vscode`, `clean-nix`, `clean-homebrew`, `clean-mole` and
+`clean-projects`; quit VS Code and its updater first. On Linux it runs
+`clean-nix`.
+
+`just clean-all` runs `clean`, then permanently deletes all container data and
+every project-local `.local/cache` without prompting. On macOS that includes
+every Podman and Colima VM.
 
 ```bash
-just storage-report                        # Four labeled sizes in GiB
+just storage-report                        # Five labeled sizes in GiB
 just storage-report-nix                    # Optional slow scan of /nix/store
 just storage-roots                         # List Nix GC roots
 just storage-why /nix/store/…               # Explain why a store path is retained
 just clean-nix                             # One-day profile cleanup, store GC and optimisation
-just clean-podman                          # Permanently delete all macOS Podman VMs and their data
-just clean-vscode                          # Quit VS Code and its updater first
-just clean-homebrew                        # Homebrew's native cleanup
+just clean-mole                            # macOS: Mole's cache cleanup (`mo clean`)
+just clean-projects                        # macOS: review and purge stale build artifacts (`mo purge`)
+just clean-podman                          # Permanently delete all Podman data (and VMs on macOS)
+just clean-colima                          # macOS: permanently delete all Colima VMs and their data
+just clean-project-caches                  # Delete every project-local .local/cache
+just clean-vscode                          # macOS: quit VS Code and its updater first
+just clean-homebrew                        # macOS: Homebrew's native cleanup
 ```
 
 `clean-nix` prunes profiles in the user's Nix state directory with
@@ -126,11 +135,28 @@ regardless of age. GC can reclaim any unreachable store object immediately.
 Nix's download and lookup cache settings control when it checks for fresh data.
 Files in the user cache can remain on disk beyond 24 hours.
 
-`clean-podman` runs `podman-delete`. It forcibly removes every running or
-stopped Podman VM and its disk, including containers, images, pods, and
-volumes in both rootful and rootless storage. It also removes each VM's
-matching Docker context. There is no age filter or confirmation prompt.
-`just podman-create` creates a fresh VM when needed.
+On macOS, `clean-podman` runs `podman-delete`. It forcibly removes every
+running or stopped Podman VM and its disk, including containers, images, pods,
+and volumes in both rootful and rootless storage, plus cached machine images.
+It also removes each VM's matching Docker context. There is no age filter or
+confirmation prompt. `just podman-create` creates a fresh VM when needed.
+On Linux, it runs `podman system reset --force` for rootless storage and
+`podman-rootful system reset --force` for rootful storage.
+
+`clean-colima` deletes every Colima profile with `colima delete --force --data`,
+including its VM, container data disk and Docker context.
+
+`home-manager/programs/mole.nix` installs Mole on macOS and sets its scope.
+`clean-projects` purges rebuildable artifacts such as `node_modules`, `dist`,
+`target` and `.venv` in `~/projects` and `~/worktrees`. It preselects only
+artifacts older than seven days and lets you review the list first. A weekly
+launchd agent (Sunday 12:00) runs `mo purge --yes`, which removes only those
+older artifacts. Mole's whitelist protects `~/Downloads` from both `mo clean`
+and `mo purge`.
+
+`clean-project-caches` deletes every `.local/cache` directory below
+`~/projects` and `~/worktrees`, regardless of age; Mole only matches fixed
+directory names and cannot target that path.
 
 `clean-vscode` removes only `Cache`, `Code Cache`, `GPUCache`, `CachedData`,
 `WebStorage/*/CacheStorage`, and the `com.microsoft.VSCode.ShipIt` updater cache.
@@ -210,7 +236,7 @@ Inside this repository, the same recipes also work without `-g`.
 Direnv follows the running VM. Keep Docker's global context at `default` with
 `env -u DOCKER_CONTEXT docker context use default`.
 `just -g podman-delete` deletes **all** Podman VMs, their containers, images,
-volumes, and matching Docker contexts.
+volumes, cached machine images, and matching Docker contexts.
 
 Ubuntu uses native Podman with a rootless user socket; `.envrc` sets
 `DOCKER_HOST` for Docker-compatible tools. Use `podman-rootful` or

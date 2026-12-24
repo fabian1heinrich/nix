@@ -41,6 +41,7 @@ storage-report:
     }
     df -k /nix | awk 'NR == 2 { printf "%-20s %6.1f GiB\n", "Nix volume", $3 / 1048576 }'
     dir_size "Podman VMs" "$HOME/.local/share/containers/podman/machine"
+    dir_size "Colima VMs" "$HOME/.colima"
     dir_size "VS Code" "$HOME/Library/Application Support/Code"
     dir_size "Caches (readable)" "$HOME/Library/Caches" 2>/dev/null || true
 
@@ -56,13 +57,21 @@ storage-roots:
 storage-why path:
     nix-store --query --roots {{ quote(path) }}
 
-# Run all macOS cleanups, including permanent deletion of every Podman VM
+# Routine cleanup: caches, old Nix generations and stale build artifacts
 [macos]
-clean: clean-vscode clean-nix clean-homebrew clean-podman
+clean: clean-vscode clean-nix clean-homebrew clean-mole clean-projects
 
 # Run the Linux Nix cleanup
 [linux]
 clean: clean-nix
+
+# Routine cleanup, then permanently delete all container data, VMs and project caches
+[macos]
+clean-all: clean clean-podman clean-colima clean-project-caches
+
+# Routine cleanup, then permanently delete all container data and project caches
+[linux]
+clean-all: clean clean-podman clean-project-caches
 
 # Prune user and system profiles, collect garbage once, then optimise
 clean-nix:
@@ -80,6 +89,41 @@ clean-nix:
 # Delete every macOS Podman VM, its disk and its matching Docker context
 [macos]
 clean-podman: podman-delete
+
+# Delete all rootless and rootful Podman containers, images, networks and volumes
+[linux]
+clean-podman:
+    podman system reset --force
+    podman-rootful system reset --force
+
+# Delete every Colima VM, its container data disk and its Docker context
+[macos]
+clean-colima:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    colima list --json | jq -r '.name' | while IFS= read -r profile; do
+      colima delete --force --data "$profile"
+    done
+
+# Clear system and app caches with Mole; its whitelist protects ~/Downloads
+[macos]
+clean-mole:
+    mo clean
+
+# Review and purge stale build artifacts in ~/projects and ~/worktrees with Mole
+[macos]
+clean-projects:
+    mo purge
+
+# Delete every project-local .local/cache, whatever its age
+clean-project-caches:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Mole only matches fixed directory names, so it cannot target this path.
+    for root in ~/projects ~/worktrees; do
+      [[ -d "$root" ]] || continue
+      find "$root" -type d -path '*/.local/cache' -prune -exec rm -rf -- {} +
+    done
 
 # Clear only VS Code caches, including webview resource and updater caches
 [macos]

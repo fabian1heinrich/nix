@@ -32,7 +32,6 @@
       "cowsay"
       "lima-additional-guestagents"
       "mas"
-      "mole"
       "podman"
       "qemu"
       "socket_vmnet"
