@@ -45,6 +45,9 @@ in
 {
   home.packages = [ pkgs.worktrunk ];
   programs.codex.marketplaces.worktrunk = pkgs.worktrunk.src;
+  # Routes Claude Code's built-in worktrees through wt and marks sessions in
+  # `wt list`; loaded as a personal plugin matching the installed wt.
+  programs.claude-code.plugins.worktrunk = "${pkgs.worktrunk.src}/plugins/worktrunk";
 
   # Global agent guidance, loaded into every Claude Code and Codex session.
   programs.claude-code.context = worktreeContext;
