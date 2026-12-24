@@ -5,75 +5,20 @@
   ...
 }:
 let
-  usagebar = pkgs.buildGoModule rec {
-    pname = "herdr-agent-usage";
-    version = "0.5.24";
-    src = pkgs.fetchFromGitHub {
-      owner = "senna-lang";
-      repo = "herdr-agent-usage";
-      rev = "v${version}";
-      hash = "sha256-vlVYd7LnFIjekTjJp9I/4Inoo9Jxz4nlfJCN5+kDomU=";
-    };
-    vendorHash = "sha256-hbuaZ7QTyOb4OwBR9ZsSpzRLHGgC+0ooQ58Tc+bb62Y=";
-    subPackages = [ "cmd/usagebar" ];
-    ldflags = [
-      "-s"
-      "-w"
-      "-X main.version=${version}"
-    ];
-    nativeBuildInputs = [ pkgs.jaq ];
-    buildInputs = [ pkgs.bash ];
-    postInstall = ''
-      pluginDir="$out/share/herdr/plugins/usagebar"
-      mkdir -p "$pluginDir"
-      cp -r bin "$pluginDir/"
-      ln -s "$out/bin/usagebar" "$pluginDir/bin/usagebar"
-      # Nix owns builds and updates; omit the upstream build and update hooks.
-      jaq --from toml --to toml '
-        del(.build) |
-        .events |= map(select(.command[1] != "bin/run-update-check.sh"))
-      ' herdr-plugin.toml > "$pluginDir/herdr-plugin.toml"
-      substituteInPlace "$pluginDir/herdr-plugin.toml" \
-        --replace-fail '"bash"' '"${lib.getExe pkgs.bash}"'
-      patchShebangs "$pluginDir/bin"
-    '';
-    meta = {
-      description = "Context and quota meters for Herdr agents";
-      homepage = "https://github.com/senna-lang/herdr-agent-usage";
-      license = lib.licenses.mit;
-      mainProgram = "usagebar";
-    };
-  };
+  herdr = lib.getExe config.programs.herdr.package;
+  wt = lib.getExe pkgs.worktrunk;
 
-  worktrunkPlugin =
-    pkgs.runCommand "herdr-worktrunk"
-      {
-        src = pkgs.fetchFromGitHub {
-          owner = "devashish2203";
-          repo = "herdr-worktrunk";
-          rev = "f9df9ba700b8a4f4d97ddfe3ea3eb345e80b880b";
-          hash = "sha256-puZWyvtBt2svov0NIVJTzdfHzm/k1EglbXsTGsm8N7I=";
-        };
-      }
-      ''
-        mkdir -p "$out"
-        cp "$src"/*.sh "$src"/*.ps1 "$src/herdr-plugin.toml" "$out/"
-        # Herdr launches every entrypoint through the manifest's Bash command.
-        substituteInPlace "$out/herdr-plugin.toml" \
-          --replace-fail '"bash"' '"${lib.getExe pkgs.bash}"' \
-          --replace-fail 'exec bash ' 'export PATH=${
-            lib.makeBinPath [
-              pkgs.bash
-              pkgs.coreutils
-              pkgs.fzf
-              pkgs.gawk
-              pkgs.git
-              pkgs.gnused
-              pkgs.jq
-              pkgs.worktrunk
-            ]
-          }:$PATH; exec ${lib.getExe pkgs.bash} '
-      '';
+  # Worktrunk creates and removes checkouts, so its worktree-path and hooks
+  # apply; Herdr opens them as workspaces grouped under the repository.
+  openInHerdr = "-x ${herdr} -- worktree open --cwd '{{ primary_worktree_path }}' --path '{{ worktree_path }}' --label '{{ branch }}' --focus";
+
+  # Keep the output readable, then close the focused worktree's workspace
+  # once COMMAND has removed its checkout.
+  closeWorktreeAfter = command: ''
+    ${command}; rc=$?
+    printf '\nPress Enter to close. '; read -r _
+    [ "$rc" -ne 0 ] || ${herdr} workspace close "$HERDR_ACTIVE_WORKSPACE_ID"
+  '';
 
   # Lets agents in Herdr panes inspect and drive other panes and agents.
   herdrSkill = "${config.programs.herdr.package}/share/skills/herdr/herdr";
@@ -90,74 +35,33 @@ let
     timeout = 10;
   };
 
-  # Show model, effort, context, and session line changes ahead of usagebar's
-  # rate-limit windows, which still receives the full input so it can cache
-  # limits and notify.
+  # Show model, effort, context, session line changes, and the remaining
+  # subscription rate-limit windows that Claude Code reports.
   claudeStatusLine = pkgs.writeShellApplication {
     name = "claude-statusline";
-    runtimeInputs = [
-      pkgs.jq
-      usagebar
-    ];
+    runtimeInputs = [ pkgs.jq ];
     text = ''
-      input=$(cat)
-      session=$(jq -r '[
+      jq -r '[
         (.model.display_name + (if .effort.level then " (\(.effort.level))" else "" end)),
         "ctx \(.context_window.used_percentage // 0 | floor)%",
-        (.cost.total_lines_added // 0) as $added
+        ((.cost.total_lines_added // 0) as $added
           | (.cost.total_lines_removed // 0) as $removed
-          | if $added + $removed > 0 then "+\($added) -\($removed)" else empty end
-      ] | join(" · ")' <<<"$input")
-      limits=$(usagebar statusline <<<"$input")
-      echo "$session''${limits:+ · $limits}"
+          | if $added + $removed > 0 then "+\($added) -\($removed)" else empty end),
+        (.rate_limits.five_hour.used_percentage // empty | "5h \(100 - . | floor)% left"),
+        (.rate_limits.seven_day.used_percentage // empty | "7d \(100 - . | floor)% left")
+      ] | join(" · ")'
     '';
   };
 in
 {
   # The Herdr desktop app runs terminals through herdr-core, found on the login shell PATH.
-  home.packages = [
-    usagebar
-    pkgs.herdr-core
-  ];
-  home.activation.herdrAgentUsage = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-    run --quiet ${lib.getExe config.programs.herdr.package} plugin link ${usagebar}/share/herdr/plugins/usagebar
-  '';
-  home.activation.herdrWorktrunk = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-    run --quiet ${lib.getExe config.programs.herdr.package} plugin link ${worktrunkPlugin}
-  '';
+  home.packages = [ pkgs.herdr-core ];
 
   xdg.configFile."herdr/config.toml".onChange = lib.mkForce ''
-    if ${lib.getExe config.programs.herdr.package} status server --json | ${lib.getExe pkgs.jq} -e '.running' > /dev/null; then
-      ${lib.getExe config.programs.herdr.package} server reload-config > /dev/null || true
+    if ${herdr} status server --json | ${lib.getExe pkgs.jq} -e '.running' > /dev/null; then
+      ${herdr} server reload-config > /dev/null || true
     fi
   '';
-
-  xdg.configFile."herdr/plugins/config/worktrunk/config.toml".source =
-    (pkgs.formats.toml { }).generate "herdr-worktrunk-config.toml"
-      {
-        open_mode = "workspace";
-        picker_placement = "popup";
-        # Keep the merge output readable after success.
-        hold_on_merge = true;
-      };
-
-  xdg.configFile."herdr/plugins/config/usagebar/config.toml".source =
-    (pkgs.formats.toml { }).generate "usagebar-config.toml"
-      {
-        notify = {
-          enabled = true;
-          remaining_thresholds = [
-            20
-            10
-            5
-          ];
-        };
-        ui = {
-          limit_percent = "remaining";
-          cache_display = true;
-          sidebar_windows = "shortest";
-        };
-      };
 
   programs.herdr = {
     enable = true;
@@ -176,27 +80,27 @@ in
         previous_agent = "prefix+alt+k";
         focus_agent = "prefix+alt+1..9";
         last_pane = "prefix+backtick";
-        # Use Worktrunk's pickers for creating, opening, and removing checkouts.
+        # Worktrunk creates and removes checkouts; Herdr's picker opens existing ones.
         new_worktree = "";
-        open_worktree = "";
+        open_worktree = "prefix+shift+o";
         command = [
           {
             key = "prefix+shift+g";
-            type = "plugin_action";
-            command = "worktrunk.open";
-            description = "Worktrunk: switch or create worktree";
+            type = "popup";
+            command = ''printf 'New worktree branch: '; read -r branch && ${wt} switch --create "$branch" --no-cd ${openInHerdr} || { printf 'Press Enter to close. '; read -r _; }'';
+            description = "Worktrunk: create worktree";
           }
-          # Merges, removes the worktree and branch, and closes its space.
+          # Merges, removes the worktree and branch, and closes its workspace.
           {
             key = "prefix+shift+m";
-            type = "plugin_action";
-            command = "worktrunk.merge";
+            type = "popup";
+            command = closeWorktreeAfter "${wt} merge && ${wt} remove --foreground";
             description = "Worktrunk: merge and remove worktree";
           }
           {
             key = "prefix+alt+d";
-            type = "plugin_action";
-            command = "worktrunk.remove";
+            type = "popup";
+            command = closeWorktreeAfter "${wt} remove --foreground";
             description = "Worktrunk: remove worktree";
           }
           # Agents share one layout: alt+<letter> starts, alt+shift+<letter> resumes.
@@ -240,18 +144,6 @@ in
             width = "90%";
             height = "90%";
           }
-          {
-            key = "prefix+u";
-            type = "plugin_action";
-            command = "usagebar.open-limits";
-            description = "Open agent usage";
-          }
-          {
-            key = "prefix+alt+u";
-            type = "plugin_action";
-            command = "usagebar.refresh";
-            description = "Refresh agent usage";
-          }
         ];
       };
       ui = {
@@ -274,18 +166,6 @@ in
             "agent"
             "terminal_title_stripped"
           ]
-          [
-            "$limit_high"
-            {
-              token = "$limit_mid";
-              fg = "#e0af68";
-            }
-            {
-              token = "$limit_low";
-              fg = "#f7768e";
-            }
-            "$context"
-          ]
         ];
         toast = {
           delivery = "terminal";
@@ -302,6 +182,13 @@ in
     # Preserve settings written by Codex and its existing plugins.
     mutableSettings = true;
     settings.features.hooks = true;
+    # Show the remaining context and rate-limit windows in the footer.
+    settings.tui.status_line = [
+      "model-with-reasoning"
+      "context-remaining"
+      "five-hour-limit"
+      "weekly-limit"
+    ];
     hooks.SessionStart = [ { hooks = [ (sessionHook "codex") ]; } ];
     skills.herdr = herdrSkill;
   };
