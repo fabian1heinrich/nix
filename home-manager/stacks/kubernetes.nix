@@ -7,6 +7,7 @@
   imports = [
     ../programs/hauler.nix
     ../programs/k9s.nix
+    ../programs/kubectl.nix
     ../programs/kubecolor.nix
     ../programs/kubeswitch.nix
   ];
